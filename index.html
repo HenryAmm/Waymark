@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e4d36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Waymark">
+<title>Waymark</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ LIBRARY ============ -->
+<section id="v-routes" class="view page">
+  <header class="top">
+    <h1>Waymark</h1>
+    <button class="btn primary" id="importBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+      Import GPX
+    </button>
+  </header>
+  <div id="resume" class="resume" hidden>
+    <div><strong>Walk in progress</strong><span id="resumeName"></span></div>
+    <button class="btn primary" id="resumeBtn" type="button">Resume</button>
+  </div>
+  <div id="routeList" class="list"></div>
+  <div id="routesEmpty" class="empty" hidden>
+    <svg viewBox="0 0 120 80" aria-hidden="true"><path class="c1" d="M4 70 C20 40 34 62 48 38 S78 10 92 30 116 20 116 20"/><path class="c2" d="M4 76 C24 52 38 70 54 48 S82 24 96 40 116 32 116 32"/><path class="rt" d="M14 66 C28 50 40 58 52 44 S74 24 86 30 S100 24 104 22"/><circle cx="14" cy="66" r="4"/><circle cx="104" cy="22" r="4"/></svg>
+    <h2>No routes yet</h2>
+    <p>Import a GPX file to get started. Most route planners, including Komoot's website, can export a route as GPX. You can pick several files at once.</p>
+  </div>
+</section>
+
+<!-- ============ HISTORY ============ -->
+<section id="v-history" class="view page" hidden>
+  <header class="top"><h1>History</h1></header>
+  <div id="histList" class="list"></div>
+  <div id="histEmpty" class="empty" hidden>
+    <h2>No walks recorded</h2>
+    <p>Start a walk from one of your routes. The track you actually walk is saved here, and you can export it as GPX.</p>
+  </div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section id="v-settings" class="view page" hidden>
+  <header class="top"><h1>Settings</h1></header>
+  <div class="settings">
+    <h3>Units</h3>
+    <div class="row"><span>Distance</span>
+      <div class="seg" data-key="units"><button data-v="km" type="button">km</button><button data-v="mi" type="button">miles</button></div></div>
+
+    <h3>Turn alerts</h3>
+    <label class="row"><span>Alert before turns<small>About 50 m before each bend in the route</small></span><input type="checkbox" class="sw" data-key="turnAlerts"></label>
+    <label class="row"><span>Spoken alerts</span><input type="checkbox" class="sw" data-key="voice"></label>
+    <label class="row"><span>Vibrate<small>Android only. iPhones don't let web apps vibrate.</small></span><input type="checkbox" class="sw" data-key="vibrate"></label>
+
+    <h3>Off-route warning</h3>
+    <label class="row"><span>Warn when I leave the route</span><input type="checkbox" class="sw" data-key="offRoute"></label>
+    <div class="row"><span>Distance from route</span>
+      <div class="seg" data-key="offRouteM"><button data-v="30" type="button">30 m</button><button data-v="50" type="button">50 m</button><button data-v="100" type="button">100 m</button></div></div>
+
+    <h3>During a walk</h3>
+    <label class="row"><span>Keep screen on<small>GPS stops when the screen locks, especially on iPhone</small></span><input type="checkbox" class="sw" data-key="wake"></label>
+    <div class="row"><span>Flat walking pace<small>Used for Naismith's rule until your own pace takes over</small></span>
+      <select data-key="pace" id="paceSel"><option value="4">4 km/h</option><option value="4.5">4.5 km/h</option><option value="5">5 km/h</option><option value="5.5">5.5 km/h</option><option value="6">6 km/h</option></select></div>
+
+    <h3>Offline maps</h3>
+    <div class="row"><span>Map storage<small id="storeInfo">Checking…</small></span><button class="btn ghost" id="clearTiles" type="button">Clear</button></div>
+    <details class="row adv"><summary>Map source (advanced)</summary>
+      <p>Tile URL template. Leave as is for OpenTopoMap.</p>
+      <input type="url" id="tileUrl" spellcheck="false" autocomplete="off">
+      <button class="btn ghost" id="tileReset" type="button">Reset to OpenTopoMap</button>
+    </details>
+    <p class="attrib">Map: © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA) · Data: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM. OpenTopoMap is run by volunteers, so Waymark saves only a narrow strip of map along each route.</p>
+  </div>
+</section>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="routes" class="on" type="button"><svg viewBox="0 0 24 24"><path d="M5 19c3-6 6 0 9-7s5-6 5-6"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="6" r="2"/></svg>Routes</button>
+  <button data-tab="history" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>History</button>
+  <button data-tab="settings" type="button"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
+</nav>
+
+<!-- ============ MAP (preview / navigate / recorded track) ============ -->
+<section id="v-map" class="view mapview" hidden>
+  <div id="map"></div>
+
+  <button class="fab back" id="backBtn" type="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+
+  <div class="turn" id="turnCard" hidden>
+    <div class="arrow"><svg viewBox="0 0 48 48" id="turnIcon"><path d="M24 40V12m0 0l-11 11M24 12l11 11"/></svg></div>
+    <div class="tt"><div class="tdist" id="turnDist">–</div><div class="tlabel" id="turnLabel">Follow the route</div></div>
+  </div>
+  <div class="offroute" id="offBanner" hidden>
+    <strong>Off route</strong><span id="offText"></span>
+  </div>
+
+  <div class="mapbtns" id="mapBtns">
+    <button class="fab" id="muteBtn" type="button" aria-label="Turn alerts on or off" hidden></button>
+    <button class="fab" id="followBtn" type="button" aria-label="Centre on my position"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+  </div>
+
+  <div class="sheet" id="sheet">
+    <div class="grab" id="grab"></div>
+
+    <!-- preview -->
+    <div id="s-preview" hidden>
+      <h2 id="pvName"></h2>
+      <div class="kpis" id="pvKpis"></div>
+      <div class="prof"><canvas id="pvProf"></canvas></div>
+      <button class="btn primary big" id="startBtn" type="button">Start walk</button>
+      <div class="offline" id="offlineBox"></div>
+      <div class="btnrow">
+        <button class="btn ghost" id="reverseBtn" type="button">Reverse direction</button>
+        <button class="btn ghost danger" id="delRouteBtn" type="button">Delete</button>
+      </div>
+    </div>
+
+    <!-- navigate -->
+    <div id="s-nav" hidden>
+      <div class="stats" id="navStats"></div>
+      <div class="more" id="navMore">
+        <div class="prof small"><canvas id="navProf"></canvas></div>
+        <div class="substats" id="navSub"></div>
+        <div class="btnrow">
+          <button class="btn ghost" id="pauseBtn" type="button">Pause</button>
+          <button class="btn danger-solid" id="finishBtn" type="button">Finish walk</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- recorded track -->
+    <div id="s-track" hidden>
+      <h2 id="tkName"></h2>
+      <p class="sub" id="tkDate"></p>
+      <div class="kpis" id="tkKpis"></div>
+      <div class="prof"><canvas id="tkProf"></canvas></div>
+      <div class="btnrow">
+        <button class="btn primary" id="exportBtn" type="button">Export GPX</button>
+        <button class="btn ghost danger" id="delHikeBtn" type="button">Delete</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="mbox">
+    <h2 id="mTitle"></h2>
+    <p id="mText"></p>
+    <div class="btnrow"><button class="btn ghost" id="mNo" type="button">Cancel</button><button class="btn primary" id="mYes" type="button">OK</button></div>
+  </div>
+</div>
+
+<input type="file" id="fileIn" multiple hidden>
+
+<script src="leaflet.js"></script>
+<script src="geo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
